@@ -4,7 +4,10 @@ set -ue
 
 # Check if command line argument is provided
 if [ $# -eq 0 ]; then
-    echo "Usage: git wtadd <branch-name> [commit-ish]" >&2
+    echo "Usage: git wtadd <branch-name|url> [commit-ish]" >&2
+    echo "" >&2
+    echo "  If <branch-name> starts with http:// or https://, the last path segment" >&2
+    echo "  of the URL is used as the branch name (e.g. .../browse/TEST-3709 -> TEST-3709)" >&2
     echo "Error: Branch name argument is required" >&2
     exit 1
 fi
@@ -15,6 +18,34 @@ ORIG_PANE="${TMUX_PANE:-}"
 
 # Store the first argument as BRANCH_NAME
 BRANCH_NAME="$1"
+
+# If a URL is given, use the last path segment as the branch name
+# (e.g. https://jira.example.com/browse/TEST-3709 -> TEST-3709)
+if [[ "$BRANCH_NAME" =~ ^https?:// ]]; then
+    URL_PATH="${BRANCH_NAME#*://}"
+    URL_PATH="${URL_PATH%%\?*}"    # strip query
+    URL_PATH="${URL_PATH%%#*}"     # strip fragment
+    while [[ "$URL_PATH" == */ ]]; do
+        URL_PATH="${URL_PATH%/}"
+    done
+    if [[ "$URL_PATH" != */* ]]; then
+        echo "Error: Could not extract branch name from URL (no path): ${BRANCH_NAME}" >&2
+        exit 1
+    fi
+    SOURCE_URL="$BRANCH_NAME"
+    BRANCH_NAME="${URL_PATH##*/}"
+    echo "Using '${BRANCH_NAME}' as branch name (extracted from URL: ${SOURCE_URL})"
+fi
+
+# Fail early with a clear message instead of a git worktree error
+if ! git check-ref-format --branch "$BRANCH_NAME" >/dev/null 2>&1; then
+    if [[ -n "${SOURCE_URL:-}" ]]; then
+        echo "Error: '${BRANCH_NAME}' (extracted from URL: ${SOURCE_URL}) is not a valid branch name" >&2
+    else
+        echo "Error: '${BRANCH_NAME}' is not a valid branch name" >&2
+    fi
+    exit 1
+fi
 
 # Store the second argument as COMMIT_ISH (optional)
 COMMIT_ISH="${2:-}"
@@ -46,13 +77,19 @@ DIR_BRANCH_NAME="${BRANCH_NAME//\//-}"
 # Determine the worktree path
 WORKTREE_PATH="../${REPO_NAME}-${DIR_BRANCH_NAME}"
 
-# Check if the branch exists locally and execute the appropriate git worktree add command
-if [[ -n "$COMMIT_ISH" ]]; then
+# Check if the branch exists locally and execute the appropriate git worktree add command.
+# ローカルブランチが既にある場合は -b での新規作成が失敗するため、
+# 既存ブランチの有無を先に判定する。
+if git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
+    # Branch exists locally, reuse it.
+    # commit-ish が指定されていても既存ブランチを優先し、無視する。
+    if [[ -n "$COMMIT_ISH" ]]; then
+        echo "Note: local branch '${BRANCH_NAME}' already exists; ignoring commit-ish '${COMMIT_ISH}'" >&2
+    fi
+    git worktree add "$WORKTREE_PATH" "${BRANCH_NAME}"
+elif [[ -n "$COMMIT_ISH" ]]; then
     # Commit-ish is provided, create new branch from the specified commit-ish
     git worktree add --track "$WORKTREE_PATH" -b "${BRANCH_NAME}" "$COMMIT_ISH"
-elif git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
-    # Branch exists locally, use existing branch
-    git worktree add "$WORKTREE_PATH" "${BRANCH_NAME}"
 else
     # Branch doesn't exist locally, create new branch
     git worktree add "$WORKTREE_PATH" -b "${BRANCH_NAME}"
