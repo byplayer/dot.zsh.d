@@ -42,3 +42,8 @@ unset _pending_compdefs _cd
 
 # lib_after_plugin: loaded last, after compinit and all widget setup
 for config_file ($ZSH_EXT_BASE/lib_after_plugin/*.zsh) source $config_file
+
+# Remove duplicate entries from PATH/FPATH/MANPATH. The first occurrence
+# wins, so command lookup order is unchanged. Do this at the end because
+# `export PATH=...` (scalar assignment) does not honor the unique attribute.
+typeset -gU path fpath manpath
