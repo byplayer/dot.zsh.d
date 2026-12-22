@@ -1,5 +1,7 @@
 export ZSH_EXT_BASE=$HOME/.zsh.d
 
+export LANGUAGE=en
+
 # Defer compdef calls made during lib/plugin loading until after compinit.
 # Plugins may both add to $fpath and call compdef; this stub lets compinit
 # run last (after every fpath addition) regardless of load order.
