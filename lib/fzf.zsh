@@ -34,7 +34,7 @@ __fzfcmd() {
 function fzf-cdr () {
   # 存在チェックは表示時に行わず、cdr の履歴をそのまま全件表示する（高速）。
   # 存在しないディレクトリの掃除は cd 時に非同期で行う（lib/cdr.zsh 参照）。
-  local selected_dir=$(cdr -l | awk '{ print $2 }' \
+  local selected_dir=$(cdr -l | sed -E 's/^[0-9]+ +//' \
     | $(__fzfcmd) --query "$LBUFFER")
   if [ -n "$selected_dir" ]; then
     BUFFER="cd ${selected_dir}"
@@ -82,9 +82,10 @@ __fzf_generic_path_completion() {
 }
 
 # git log command
-fzf-git-log ()
+# usage: _fzf_git_log <git subcommand or alias>
+_fzf_git_log ()
 {
-  git lg | \
+  git $1 | \
    fzf --ansi --no-sort --reverse --tiebreak=index --preview \
    'f() { set -- $(echo -- "$@" | grep -o "[a-f0-9]\{7\}"); [ $# -eq 0 ] || git show --color=always $1 ; }; f {}' \
    --bind "j:down,k:up,alt-j:preview-down,alt-k:preview-up,ctrl-f:preview-page-down,ctrl-b:preview-page-up,q:abort,ctrl-m:execute:
@@ -94,20 +95,11 @@ fzf-git-log ()
     FZF-EOF" --preview-window=down:60%
 }
 
-fzf-git-log-all ()
-{
-  git lga | \
-   fzf --ansi --no-sort --reverse --tiebreak=index --preview \
-   'f() { set -- $(echo -- "$@" | grep -o "[a-f0-9]\{7\}"); [ $# -eq 0 ] || git show --color=always $1 ; }; f {}' \
-   --bind "j:down,k:up,alt-j:preview-down,alt-k:preview-up,ctrl-f:preview-page-down,ctrl-b:preview-page-up,q:abort,ctrl-m:execute:
-                (grep -o '[a-f0-9]\{7\}' | head -1 |
-                xargs -I % sh -c 'git show --color=always % | less -R') << 'FZF-EOF'
-                {}
-    FZF-EOF" --preview-window=down:60%
-}
+fzf-git-log () { _fzf_git_log lg }
+fzf-git-log-all () { _fzf_git_log lga }
 
 alias glg=fzf-git-log
-alias glga=fzf-git-log
+alias glga=fzf-git-log-all
 
 # ag + fzf
 function fzf-ag () {
@@ -115,12 +107,13 @@ function fzf-ag () {
     echo 'Usage: fzf-ag PATTERN'
     return 0
   fi
-  result=`ag $1 | fzf --preview-window=down:50% --preview 'highlight -l -s github -O truecolor --force $(echo {} | awk -F: -f ~/.zsh.d/lib/fzf-ag-file.awk) | tail -n +$(echo {} | awk -F: -f ~/.zsh.d/lib/fzf-ag-file-line.awk)'`
-  line=`echo "$result" | awk -F ':' '{print $2}'`
-  file=`echo "$result" | awk -F ':' '{print $1}'`
+  local result file line
+  result=$(ag -- "$1" | fzf --delimiter : --preview-window=down:50% --preview 'l={2}; highlight -l -s github -O truecolor --force {1} | tail -n +$(( l > 3 ? l - 3 : 1 ))')
+  file=${result%%:*}
+  line=${${result#*:}%%:*}
   if [ -n "$file" ]; then
-    echo code -g ${file}:${line}
-    code -g ${file}:${line}
+    echo code -g "${file}:${line}"
+    code -g "${file}:${line}"
   fi
 }
 alias fag=fzf-ag
