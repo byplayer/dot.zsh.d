@@ -2,23 +2,11 @@
 
 set -ue
 
+# shellcheck source=../lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+
 # Get repository name from git remote URL
-REMOTE_URL=$(git remote get-url origin 2>/dev/null || echo "")
-
-if [[ -z "$REMOTE_URL" ]]; then
-    echo "Error: Could not get origin remote URL" >&2
-    exit 1
-fi
-
-# Extract repository name from URL
-if [[ "$REMOTE_URL" =~ ^git@[^:]+:([^/]+)/([^/]+)(\.git)?$ ]]; then
-    REPO_NAME="${BASH_REMATCH[2]%.git}"
-elif [[ "$REMOTE_URL" =~ ^https?://[^/]+/([^/]+)/([^/]+)(\.git)?/?$ ]]; then
-    REPO_NAME="${BASH_REMATCH[2]%.git}"
-else
-    echo "Error: Could not parse repository name from remote URL: $REMOTE_URL" >&2
-    exit 1
-fi
+REPO_NAME=$(origin_repo_name) || exit 1
 
 # Get the parent of the current worktree's root, not of the current directory,
 # so that running in a subdirectory does not pick up directories inside the repository
