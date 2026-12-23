@@ -1,6 +1,6 @@
 # git env
 export PATH=/opt/git/bin:/opt/git/contrib/diff-highlight:~/.git-extensions/bin:$PATH
-export MANPATH=/opt/git/share/man:`manpath -q`
+export MANPATH=/opt/git/share/man:$MANPATH
 alias g="git"
 
 case ${OSTYPE} in

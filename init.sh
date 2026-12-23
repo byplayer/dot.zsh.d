@@ -8,6 +8,9 @@ export LANGUAGE=en
 typeset -ga _pending_compdefs
 compdef() { _pending_compdefs+=("${(j: :)${(q)@}}") }
 
+# Resolve the default MANPATH once here; lib/ and plugins/ only prepend to it.
+export MANPATH="$(manpath -q)"
+
 # TIP: Add files you don't want in git to .gitignore
 for config_file ($ZSH_EXT_BASE/lib/*.zsh) source $config_file
 
