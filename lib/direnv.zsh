@@ -1,2 +1,2 @@
-eval "$(direnv hook zsh)"
+_source_cached direnv hook zsh
 export DIRENV_LOG_FORMAT=

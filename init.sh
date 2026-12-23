@@ -8,6 +8,44 @@ export LANGUAGE=en
 typeset -ga _pending_compdefs
 compdef() { _pending_compdefs+=("${(j: :)${(q)@}}") }
 
+# Source the output of a command, e.g. `_source_cached direnv hook zsh`.
+# Forking the command on every startup is slow, so its output is cached. The
+# first line of the cache holds the command line and the resolved path and mtime
+# of the command; the cache is rebuilt when they change (e.g. on upgrade).
+# Use this only for commands whose output does not depend on the environment.
+_source_cached() {
+  if _cache_command_output "$@"; then
+    source $REPLY
+  else
+    eval "$("$@")"
+  fi
+}
+
+# Set REPLY to an up-to-date cache file, or fail if it cannot be used.
+_cache_command_output() {
+  emulate -L zsh
+  zmodload -F zsh/stat b:zstat 2>/dev/null || return 1
+
+  local bin=${commands[$1]:A} dir=${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init
+  local -a mtime
+  [[ -n $bin ]] && zstat -A mtime +mtime -- $bin 2>/dev/null || return 1
+  local key="# ${(j: :)${(q)@}} $bin $mtime[1]" line= out tmp
+  REPLY=$dir/$1.zsh
+
+  # The cache is executed, so never trust one owned by another user.
+  if [[ -O $dir && -O $REPLY ]]; then
+    IFS= read -r line < $REPLY
+    [[ $line == "$key" ]] && return 0
+  fi
+
+  [[ -d $dir ]] || (umask 077; mkdir -p -- $dir) 2>/dev/null
+  [[ -O $dir ]] || return 1
+  out="$("$@")" && [[ -n $out ]] || return 1
+  # Write to a temporary file and rename it, as shells may start concurrently.
+  tmp=$REPLY.$$
+  { print -r -- "$key"$'\n'"$out" > $tmp && command mv -f -- $tmp $REPLY } 2>/dev/null
+}
+
 # TIP: Add files you don't want in git to .gitignore
 for config_file ($ZSH_EXT_BASE/lib/*.zsh) source $config_file
 
