@@ -31,8 +31,8 @@ export MANPATH=/opt/tmux/share/man:$MANPATH
 # less color option
 export LESS='-R'
 
-# use 256 color in terminal
-export TERM=xterm-256color
+# use 256 color in terminal (keep dumb/emacs, which prompt.zsh checks for tramp)
+[[ $TERM == (dumb|emacs) ]] || export TERM=xterm-256color
 
 # alias 設定
 case ${OSTYPE} in

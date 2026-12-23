@@ -188,7 +188,6 @@ RPROMPT=${RPROMPT_BASE}
 case "${TERM}" in
 # for emacs tramp setting
 dumb | emacs)
-    PROMPT="%n@%~%(!.#.$)"
     RPROMPT=""
     PS1='%(?..[%?])%!:%~%# '
     # for tramp to not hang, need the following. cf:
@@ -196,7 +195,8 @@ dumb | emacs)
     unsetopt zle
     unsetopt prompt_cr
     unsetopt prompt_subst
-    unfunction precmd
-    unfunction preexec
+    add-zsh-hook -d precmd _async_git_stat_update
+    (( $+functions[precmd] )) && unfunction precmd
+    (( $+functions[preexec] )) && unfunction preexec
     ;;
 esac
