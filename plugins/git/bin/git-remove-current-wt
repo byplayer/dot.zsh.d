@@ -2,6 +2,9 @@
 
 set -ue
 
+# shellcheck source=../lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+
 # 使い方を表示する
 usage() {
     cat <<'USAGE'
@@ -136,10 +139,11 @@ fi
 # BASE_WORKTREE へ移動させる。ブランチ削除(未マージ時に失敗しうる)で
 # 中断しても確実に cd できるよう、ブランチ削除より前にキーを送る。
 # 送ったキーは本スクリプト終了後にシェルが実行する。
-if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" ]]; then
-    tmux send-keys -t "$ORIG_PANE" "cd '$BASE_WORKTREE'" Enter
+# 制御文字はクォートしてもキー入力として扱われるため、含まれる場合は送らない。
+if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" && "$BASE_WORKTREE" != *[[:cntrl:]]* ]]; then
+    tmux send-keys -t "$ORIG_PANE" "cd $(shell_quote "$BASE_WORKTREE")" Enter
 else
-    echo "Note: current directory was removed. Run: cd '$BASE_WORKTREE'"
+    echo "Note: current directory was removed. Run: cd $(shell_quote "$BASE_WORKTREE")"
 fi
 
 # ブランチを削除する。-f 指定時は強制削除する
