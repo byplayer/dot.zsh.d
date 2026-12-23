@@ -56,9 +56,17 @@ for dir in "$PARENT_DIR"/"${REPO_NAME}"-*; do
         fi
     done
 
-    if ! $is_registered; then
-        CANDIDATES+=("$resolved")
+    $is_registered && continue
+
+    # Skip live repositories: another clone, or a worktree of another repository,
+    # whose name happens to start with the same prefix (e.g. app and app-web).
+    # An orphaned worktree is not a repository because its gitdir no longer exists.
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || echo "")
+    if [[ -n "$top" && "$top" == "$(cd "$dir" && pwd -P)" ]]; then
+        continue
     fi
+
+    CANDIDATES+=("$resolved")
 done
 
 if [[ ${#CANDIDATES[@]} -eq 0 ]]; then
