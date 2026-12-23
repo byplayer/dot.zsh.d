@@ -1,3 +1,3 @@
 if command -v ghtkn &>/dev/null; then
-    source <(ghtkn completion zsh)
+    _source_cached ghtkn completion zsh
 fi
