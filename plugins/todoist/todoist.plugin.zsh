@@ -6,7 +6,7 @@ function _todoist_select_close() {
     task=$(todoist --color list "$@" | fzf) || return
     print -r -- "close ${task}"
     # the first column is the task id
-    todoist close "${${=task}[1]}"
+    todoist close "${task[(w)1]}"
 }
 
 function todoist-close() {
