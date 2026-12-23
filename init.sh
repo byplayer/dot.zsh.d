@@ -34,21 +34,30 @@ fi
 # then replay the compdef calls collected by the stub above.
 unfunction compdef
 autoload -U compinit
-# Reuse the dump (-C) only if it was checked within 24 hours and no fpath
-# directory has changed since then (e.g. a completion was installed).
+# compinit -C skips the check for new completions and for insecure directories,
+# so use it only if a full run within 24 hours saw the same fpath, dropped no
+# insecure directory from it, and no fpath directory has changed since then.
+# The stamp file records that fpath, and its mtime is the time of the full run.
 _zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
-_zcompdump_fresh=($_zcompdump(N.mh-24))
-for _dir in $fpath; do
-  [[ $_dir -nt $_zcompdump ]] && _zcompdump_fresh=()
-done
-if (( $#_zcompdump_fresh )); then
+_comp_stamp=$_zcompdump.fpath
+_comp_key="$ZSH_VERSION $fpath"
+_comp_fresh=($_comp_stamp(N.mh-24))
+if (( $#_comp_fresh )) && [[ -s $_zcompdump && "$(<$_comp_stamp)" == "$_comp_key" ]]; then
+  for _dir in $fpath; do
+    [[ $_dir -nt $_comp_stamp ]] && _comp_fresh=()
+  done
+else
+  _comp_fresh=()
+fi
+if (( $#_comp_fresh )); then
   compinit -C -i
 else
   compinit -i
-  # compinit does not rewrite an up-to-date dump, so record the check time
-  [[ -f $_zcompdump ]] && touch $_zcompdump
+  # leave the stamp empty if insecure directories were dropped from fpath
+  [[ "$ZSH_VERSION $fpath" == "$_comp_key" ]] || _comp_key=
+  print -r -- "$_comp_key" >| $_comp_stamp
 fi
-unset _zcompdump _zcompdump_fresh _dir
+unset _zcompdump _comp_stamp _comp_key _comp_fresh _dir
 for _cd in $_pending_compdefs; do eval "compdef $_cd"; done
 unset _pending_compdefs _cd
 
