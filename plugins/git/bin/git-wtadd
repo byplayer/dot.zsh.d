@@ -75,7 +75,10 @@ fi
 DIR_BRANCH_NAME="${BRANCH_NAME//\//-}"
 
 # Determine the worktree path
-WORKTREE_PATH="../${REPO_NAME}-${DIR_BRANCH_NAME}"
+# サブディレクトリで実行してもリポジトリの中に作らないよう、カレントディレクトリではなく
+# worktree のルートの隣にする (bare リポジトリにはルートが無いのでカレントディレクトリを使う)
+CURRENT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+WORKTREE_PATH="$(dirname "$CURRENT_ROOT")/${REPO_NAME}-${DIR_BRANCH_NAME}"
 
 # Check if the branch exists locally and execute the appropriate git worktree add command.
 # ローカルブランチが既にある場合は -b での新規作成が失敗するため、
@@ -95,14 +98,11 @@ else
     git worktree add "$WORKTREE_PATH" -b "${BRANCH_NAME}"
 fi
 
-# 追加した worktree の絶対パスを取得する(WORKTREE_PATH は相対パスのため)
-ABS_WORKTREE_PATH="$(cd "$WORKTREE_PATH" && pwd)"
-
 # tmux 使用時は、開始時に保存したペインのカレントディレクトリを
 # 追加した worktree へ切り替える。送ったキーは本スクリプト終了後に
 # シェルが実行する。
 if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" ]]; then
-    tmux send-keys -t "$ORIG_PANE" "cd '$ABS_WORKTREE_PATH'" Enter
+    tmux send-keys -t "$ORIG_PANE" "cd '$WORKTREE_PATH'" Enter
 else
-    echo "Note: run the following to switch into the new worktree: cd '$ABS_WORKTREE_PATH'"
+    echo "Note: run the following to switch into the new worktree: cd '$WORKTREE_PATH'"
 fi

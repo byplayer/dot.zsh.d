@@ -20,9 +20,11 @@ else
     exit 1
 fi
 
-# Get current worktree directory's parent
-CURRENT_DIR=$(pwd)
-PARENT_DIR=$(cd "$(dirname "$CURRENT_DIR")" && pwd)
+# Get the parent of the current worktree's root, not of the current directory,
+# so that running in a subdirectory does not pick up directories inside the repository
+# (a bare repository has no worktree root, so use the current directory)
+CURRENT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+PARENT_DIR=$(dirname "$CURRENT_ROOT")
 
 # Get list of registered worktree paths (absolute, resolved)
 REGISTERED_WORKTREES=()

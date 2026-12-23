@@ -52,6 +52,11 @@ case "$TARGET_BRANCH" in
         echo "Error: Current worktree is the base branch (${TARGET_BRANCH}); refusing to remove it" >&2
         exit 1
         ;;
+    HEAD)
+        # detached HEAD は削除するブランチを特定できず、worktree だけ消すとコミットを見失うため中止する
+        echo "Error: HEAD is detached; switch to a branch before removing the worktree" >&2
+        exit 1
+        ;;
 esac
 
 # 移動先のベース worktree を決める。
@@ -102,15 +107,23 @@ else
         # そこで事前に設定を退避し、worktree 削除後に復元して影響を打ち消す。
         SUBMODULE_CONFIG=$(git config --get-regexp '^submodule\.' || true)
         # submodule を解除して worktree から取り除く(中身を空にする)
-        git -C "$TARGET_WORKTREE" submodule deinit -f --all
+        # 途中で失敗しても設定を復元できるよう、ここでは終了せず結果を控える
+        remove_rc=0
+        git -C "$TARGET_WORKTREE" submodule deinit -f --all || remove_rc=$?
         # 解除後は worktree が変更扱いになるため -f で削除する
-        git worktree remove -f "$TARGET_WORKTREE"
-        # 退避した submodule 設定を共有 config に復元する
+        if [[ "$remove_rc" -eq 0 ]]; then
+            git worktree remove -f "$TARGET_WORKTREE" || remove_rc=$?
+        fi
+        # 退避した submodule 設定を共有 config に復元する(削除に失敗した場合も戻す)
         if [[ -n "$SUBMODULE_CONFIG" ]]; then
             while IFS=' ' read -r cfg_key cfg_value; do
                 [[ -z "$cfg_key" ]] && continue
                 git config "$cfg_key" "$cfg_value"
             done <<< "$SUBMODULE_CONFIG"
+        fi
+        if [[ "$remove_rc" -ne 0 ]]; then
+            echo "Error: failed to remove ${TARGET_WORKTREE}" >&2
+            exit "$remove_rc"
         fi
     else
         # submodule 以外の理由(未コミット変更等)で失敗した場合は元のエラーを表示して中止
