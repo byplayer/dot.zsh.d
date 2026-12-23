@@ -14,16 +14,21 @@ function sshcode() {
   # check argument
   if [ $# -eq 0 ]; then
     echo "usage: $0 [-p port] host[:path]"
-    return -1
+    return 1
   fi
   # find host and dir
   destination="$1"
   host="${destination%%:*}" # before ':'
-  dir="${destination##*:}"  # after ':'
-  # fix dir if ':' does not exist
-  [ "$host" = "$dir" ] && dir=""
+  dir=""
+  [[ "$destination" == *:* ]] && dir="${destination#*:}"  # after ':'
   # find abs path if $dir does not start with '/'
-  [ "${dir:0:1}" != "/" ] && dir="$(ssh ${port:+-p $port} $host pwd)/$dir"
+  if [ "${dir:0:1}" != "/" ]; then
+    local -a port_opt
+    [ -n "$port" ] && port_opt=(-p "$port")
+    local home
+    home="$(ssh "${port_opt[@]}" -- "$host" pwd)" || return
+    dir="$home/$dir"
+  fi
   # open with code
   code --folder-uri "vscode-remote://ssh-remote+$host${port:+:$port}$dir"
 }
