@@ -2,10 +2,19 @@ autoload -Uz add-zsh-hook
 zmodload zsh/system 2> /dev/null
 
 # for async update right prompt
-mkdir -p ${TMPPREFIX}
-
+# Use a private directory: a shared one such as /tmp/zsh would let other users
+# plant symlinks or replace the files.
+typeset -g _PROMPT_TMPDIR=/tmp/zsh-prompt-${UID}
+[[ -d $TMPDIR ]] && _PROMPT_TMPDIR=${TMPDIR%/}/zsh-prompt-${UID}
 RPROMPT_WORK_FNAME=zsh_prompt_hook.$$
-RPROMPT_WORK=${TMPPREFIX}/${RPROMPT_WORK_FNAME}
+RPROMPT_WORK=${_PROMPT_TMPDIR}/${RPROMPT_WORK_FNAME}
+
+# Create the directory if needed (the OS may clean it up while the shell is
+# running). Fail unless it is a real directory owned by the user.
+function _prompt_ensure_tmpdir {
+  [[ -d $_PROMPT_TMPDIR ]] || mkdir -m 700 $_PROMPT_TMPDIR 2> /dev/null
+  [[ -d $_PROMPT_TMPDIR && ! -h $_PROMPT_TMPDIR && -O $_PROMPT_TMPDIR ]]
+}
 
 # FD for zle-based async notification. zle -F callbacks run in widget
 # context, so $BUFFER / $KEYMAP are accessible there (unlike TRAPUSR2).
@@ -20,7 +29,10 @@ function _prompt_is_in_git {
 }
 
 function _prompt_git_branch_name {
-  echo $(git symbolic-ref --short HEAD 2> /dev/null || git rev-parse --short HEAD 2> /dev/null)
+  local name
+  name=$(git symbolic-ref --short HEAD 2> /dev/null || git rev-parse --short HEAD 2> /dev/null)
+  # escape % so that the name is not expanded as a prompt sequence
+  print -r -- "${name//\%/%%}"
 }
 
 function _prompt_git_staged {
@@ -47,34 +59,23 @@ function _prompt_git_untracked {
   fi
 }
 
-function _prompt_git_not_pushed()
-{
-
-    if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] \
-       && [ "$(git remote | wc | awk '{print $1;}' 2>/dev/null)" -ne "0" ] ; then
-    head="$(git rev-parse HEAD 2>/dev/null)"
-    for x in $(git rev-parse --remotes)
-    do
-      if [ "$head" = "$x" ]; then
-        return 0
-      fi
-    done
+# HEAD is unpushed if it has a commit that no remote-tracking branch contains
+function _prompt_git_not_pushed {
+  if [[ -n $(git remote 2> /dev/null) \
+     && -n $(git rev-list -n 1 HEAD --not --remotes 2> /dev/null) ]] ; then
     echo "▲"
   fi
-  return 0
 }
-
-
 
 function _git_stat_update {
   if [ $(_prompt_is_in_git) = "true" ] ; then
-    if [ ! -d {TMPPREFIX} ]; then
-      mkdir -p ${TMPPREFIX}
-    fi
+    # do not take index.lock in the background; it would make git commands
+    # the user runs at the same time fail
+    local -x GIT_OPTIONAL_LOCKS=0
 
-    echo $(pwd) > ${RPROMPT_WORK}
+    print -r -- "$PWD" > ${RPROMPT_WORK}
     echo -n "%F{${RPROMPT_FG_COLOR}}[" >> ${RPROMPT_WORK}
-    echo -n "%F{${VC_BRANCH_FG}}$(_prompt_git_branch_name)" >> ${RPROMPT_WORK}
+    print -rn -- "%F{${VC_BRANCH_FG}}$(_prompt_git_branch_name)" >> ${RPROMPT_WORK}
     echo -n "%F{${VC_STAGED_FG}}$(_prompt_git_staged)" >> ${RPROMPT_WORK}
     echo -n "%F{${VC_UNSTAGED_FG}}$(_prompt_git_unstaged)" >> ${RPROMPT_WORK}
     echo -n "%F{${VC_UNTRACKED_FG}}$(_prompt_git_untracked)" >> ${RPROMPT_WORK}
@@ -90,7 +91,7 @@ function _prompt_async_setup {
   # Already set up and FD still valid
   [[ -n $_prompt_async_fd ]] && [[ -e /dev/fd/$_prompt_async_fd ]] && return
 
-  local fifo=${TMPPREFIX}/zsh_prompt_async.$$
+  local fifo=${_PROMPT_TMPDIR}/zsh_prompt_async.$$
   command rm -f $fifo
   mkfifo $fifo 2> /dev/null || return 1
 
@@ -110,7 +111,7 @@ function _prompt_async_callback {
   if [ -f ${RPROMPT_WORK} ] ; then
     local lines
     lines=( ${(@f)"$(< ${RPROMPT_WORK})"} )
-    if [[ "$lines[1]" = "$(pwd)" ]] ; then
+    if [[ "$lines[1]" = "$PWD" ]] ; then
       RPROMPT=$lines[2]
     fi
     command rm -f ${RPROMPT_WORK}
@@ -127,11 +128,12 @@ function _prompt_async_callback {
 function _async_git_stat_update {
   RPROMPT=$RPROMPT_BASE
 
+  _prompt_ensure_tmpdir || return 0
   _prompt_async_setup
 
   # fail safe to clean up dead file
   if [ -f ${RPROMPT_WORK} ] ; then
-    find ${TMPPREFIX} -name ${RPROMPT_WORK_FNAME} -mmin +5 -type f -exec rm -f {} \;
+    find ${_PROMPT_TMPDIR} -name ${RPROMPT_WORK_FNAME} -mmin +5 -type f -exec rm -f {} \;
   fi
 
   if [ ! -f ${RPROMPT_WORK} ] ; then
