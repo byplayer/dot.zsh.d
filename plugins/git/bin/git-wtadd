@@ -86,7 +86,8 @@ fi
 # tmux 使用時は、開始時に保存したペインのカレントディレクトリを
 # 追加した worktree へ切り替える。送ったキーは本スクリプト終了後に
 # シェルが実行する。
-if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" ]]; then
+# 制御文字はクォートしてもキー入力として扱われるため、含まれる場合は送らない。
+if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" && "$WORKTREE_PATH" != *[[:cntrl:]]* ]]; then
     tmux send-keys -t "$ORIG_PANE" "cd $(shell_quote "$WORKTREE_PATH")" Enter
 else
     echo "Note: run the following to switch into the new worktree: cd $(shell_quote "$WORKTREE_PATH")"
