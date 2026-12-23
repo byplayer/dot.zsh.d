@@ -13,9 +13,11 @@ for config_file ($ZSH_EXT_BASE/lib/*.zsh) source $config_file
 
 # load plugins
 for plugin ($ZSH_EXT_BASE/plugins/*) {
-  plugin_name=`basename $plugin`
-  if [ -f $ZSH_EXT_BASE/plugins/$plugin_name/$plugin_name.plugin.zsh ]; then
-    source $ZSH_EXT_BASE/plugins/$plugin_name/$plugin_name.plugin.zsh
+  plugin_name=${plugin:t}
+  # zsh-syntax-highlighting must be loaded last, so lib_after_plugin/ loads it
+  [[ $plugin_name == zsh-syntax-highlighting ]] && continue
+  if [ -f $plugin/$plugin_name.plugin.zsh ]; then
+    source $plugin/$plugin_name.plugin.zsh
   fi
 }
 
