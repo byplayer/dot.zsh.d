@@ -42,7 +42,9 @@ _zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
 _comp_stamp=$_zcompdump.fpath
 _comp_key="$ZSH_VERSION $fpath"
 _comp_fresh=($_comp_stamp(N.mh-24))
-if (( $#_comp_fresh )) && [[ -s $_zcompdump && "$(<$_comp_stamp)" == "$_comp_key" ]]; then
+# If the dump is newer than the stamp, something else has rewritten it.
+if (( $#_comp_fresh )) && [[ -s $_zcompdump && ! $_zcompdump -nt $_comp_stamp \
+   && "$(<$_comp_stamp)" == "$_comp_key" ]]; then
   for _dir in $fpath; do
     [[ $_dir -nt $_comp_stamp ]] && _comp_fresh=()
   done
@@ -55,7 +57,7 @@ else
   compinit -i
   # leave the stamp empty if insecure directories were dropped from fpath
   [[ "$ZSH_VERSION $fpath" == "$_comp_key" ]] || _comp_key=
-  print -r -- "$_comp_key" >| $_comp_stamp
+  { print -r -- "$_comp_key" >| $_comp_stamp } 2>/dev/null
 fi
 unset _zcompdump _comp_stamp _comp_key _comp_fresh _dir
 for _cd in $_pending_compdefs; do eval "compdef $_cd"; done
