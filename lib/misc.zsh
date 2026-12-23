@@ -22,7 +22,7 @@ export PATH=/opt/freemind:$PATH
 # mysql
 export PATH=/usr/local/mysql/bin:$PATH
 export MANPATH=/usr/local/mysql/man:$MANPATH
-export LD_LIBRARY_PATH=/usr/local/mysql/lib/mysql:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/usr/local/mysql/lib/mysql${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 
 # tmux
 export PATH=/opt/tmux/bin:$PATH
