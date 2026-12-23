@@ -7,15 +7,18 @@ alias ec="emacsclient"
 function ecn {
     # usage: ecn FILE [LINE[:COLUMN]] or ecn FILE:LINE[:COLUMN]
     local -a args match mbegin mend
+    local MATCH MBEGIN MEND
 
     if [[ $# -eq 2 ]]; then
         args=("+$2" "$1")
-    elif [[ $1 =~ '^([^:]+):([0-9]+(:[0-9]+)?)' ]]; then
+    elif [[ $1 =~ '^([^:]+):([0-9]+(:[0-9]+)?)(:.*)?$' ]]; then
         args=("+$match[2]" "$match[1]")
     else
         args=("$@")
     fi
 
+    # do not let a file name be taken as an option (e.g. --eval)
+    [[ $args[-1] == -* ]] && args[-1]=./$args[-1]
     emacsclient -n "${args[@]}"
 }
 
