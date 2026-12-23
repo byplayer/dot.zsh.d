@@ -4,7 +4,8 @@ zmodload zsh/system 2> /dev/null
 # for async update right prompt
 # Use a private directory: a shared one such as /tmp/zsh would let other users
 # plant symlinks or replace the files.
-typeset -g _PROMPT_TMPDIR=${${TMPDIR:-/tmp}%/}/zsh-prompt-${UID}
+typeset -g _PROMPT_TMPDIR=/tmp/zsh-prompt-${UID}
+[[ -d $TMPDIR ]] && _PROMPT_TMPDIR=${TMPDIR%/}/zsh-prompt-${UID}
 RPROMPT_WORK_FNAME=zsh_prompt_hook.$$
 RPROMPT_WORK=${_PROMPT_TMPDIR}/${RPROMPT_WORK_FNAME}
 
