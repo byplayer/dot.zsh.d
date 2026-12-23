@@ -108,9 +108,12 @@ function fzf-ag () {
     return 0
   fi
   local result file line
-  result=$(ag -- "$1" | fzf --delimiter : --preview-window=down:50% --preview 'l={2}; highlight -l -s github -O truecolor --force {1} | tail -n +$(( l > 3 ? l - 3 : 1 ))')
+  # The file name may contain ":" and end up in {2}. Accept only digits there,
+  # because $(( )) would run a command substitution in it.
+  result=$(ag -- "$1" | fzf --delimiter : --preview-window=down:50% --preview 'l={2}; case $l in ""|*[!0-9]*) l=1;; esac; highlight -l -s github -O truecolor --force -- {1} | tail -n +$(( l > 3 ? l - 3 : 1 ))')
   file=${result%%:*}
   line=${${result#*:}%%:*}
+  [[ $file == -* ]] && file=./$file
   if [ -n "$file" ]; then
     echo code -g "${file}:${line}"
     code -g "${file}:${line}"
