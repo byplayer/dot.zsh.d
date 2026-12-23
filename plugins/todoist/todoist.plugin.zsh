@@ -1,19 +1,18 @@
 # todoist plugin
 
-function todoist-close() {
+# select a task from `todoist list [args...]` with fzf and close it
+function _todoist_select_close() {
     local task
-    local todoist_ids
-    task=$(todoist --color list | fzf) &&
-        todoist_ids=$(echo $task | awk '{print $1;}') &&
-        echo close ${task} &&
-        todoist close $todoist_ids
+    task=$(todoist --color list "$@" | fzf) || return
+    print -r -- "close ${task}"
+    # the first column is the task id
+    todoist close "${task[(w)1]}"
+}
+
+function todoist-close() {
+    _todoist_select_close
 }
 
 function todoist-today-close() {
-    local task
-    local todoist_ids
-    task=$(todoist --color list --filter '(overdue | today)' | fzf) &&
-        todoist_ids=$(echo $task | awk '{print $1;}') &&
-        echo close ${task} &&
-        todoist close $todoist_ids
+    _todoist_select_close --filter '(overdue | today)'
 }
