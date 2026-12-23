@@ -41,6 +41,23 @@ while IFS= read -r line; do
     fi
 done < <(git worktree list --porcelain)
 
+# Succeed only if $1 is a worktree of this repository whose metadata is gone.
+# Everything else (another clone, a bare repository, a worktree of another
+# repository, a plain directory) may hold data that exists nowhere else.
+COMMON_DIR=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
+is_orphaned_worktree() {
+    local dir="$1" gitdir
+    [[ -f "$dir/.git" && ! -L "$dir" ]] || return 1
+    gitdir=$(sed -n 's/^gitdir: //p' "$dir/.git")
+    # the path is relative if worktree.useRelativePaths is set
+    [[ "$gitdir" == /* ]] || gitdir="$dir/$gitdir"
+    [[ ! -e "$gitdir" ]] || return 1
+    # the entry is gone, so resolve its parent (<common dir>/worktrees) instead;
+    # git removes that too when the last worktree is pruned
+    [[ "$(basename "$(dirname "$gitdir")")" == worktrees ]] || return 1
+    [[ "$(cd "$(dirname "$(dirname "$gitdir")")" 2>/dev/null && pwd -P)" == "$COMMON_DIR" ]]
+}
+
 # Find candidate directories in the parent directory matching the repo prefix
 CANDIDATES=()
 for dir in "$PARENT_DIR"/"${REPO_NAME}"-*; do
@@ -56,9 +73,11 @@ for dir in "$PARENT_DIR"/"${REPO_NAME}"-*; do
         fi
     done
 
-    if ! $is_registered; then
-        CANDIDATES+=("$resolved")
-    fi
+    $is_registered && continue
+
+    is_orphaned_worktree "$dir" || continue
+
+    CANDIDATES+=("$resolved")
 done
 
 if [[ ${#CANDIDATES[@]} -eq 0 ]]; then
@@ -66,7 +85,7 @@ if [[ ${#CANDIDATES[@]} -eq 0 ]]; then
     exit 0
 fi
 
-echo "The following directories are not registered as git worktrees:"
+echo "The following worktrees are no longer registered in this repository:"
 for c in "${CANDIDATES[@]}"; do
     echo "  $c"
 done
