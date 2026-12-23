@@ -15,12 +15,6 @@ fi
 export FZF_DEFAULT_OPTS='--border --ansi --reverse --exit-0'
 export FZF_DEFAULT_OPTS=$FZF_DEFAULT_OPTS' --color=fg:000000,bg:#ffffff,hl:#177899 --color=fg+:#ffffff,bg+:#008cd7,hl+:#adebff --color=info:#afaf87,prompt:#cc0058,pointer:#d5abff --color=marker:#77e304,spinner:#a64cff,header:#87afaf'
 
-__fzf_is_binary() {
-  a=$(file --mime "$1" | grep "charset=binary")
-  if [ -n "$a" ]; then return 0; fi
-  return 1
-}
-
 __fzf_use_tmux__() {
   [ -n "$TMUX_PANE" ] && [ "${FZF_TMUX:-0}" != 0 ] && [ ${LINES:-40} -gt 15 ]
 }
@@ -45,41 +39,9 @@ function fzf-cdr () {
 zle -N fzf-cdr
 bindkey "^gc" fzf-cdr
 
-# overwite to add accept-line and preview option
-__fzf_generic_path_completion() {
-  local base lbuf compgen fzf_opts suffix tail fzf dir leftover matches
-  base=$1
-  lbuf=$2
-  compgen=$3
-  fzf_opts=$4
-  suffix=$5
-  tail=$6
-  fzf="$(__fzfcmd_complete)"
-
-  setopt localoptions nonomatch
-  eval "base=$base"
-  [[ $base = *"/"* ]] && dir="$base"
-  while [ 1 ]; do
-    if [[ -z "$dir" || -d ${dir} ]]; then
-      leftover=${base/#"$dir"}
-      leftover=${leftover/#\/}
-      [ -z "$dir" ] && dir='.'
-      [ "$dir" != "/" ] && dir="${dir/%\//}"
-      matches=$(eval "$compgen $(printf %q "$dir")" | FZF_DEFAULT_OPTS="--height ${FZF_TMUX_HEIGHT:-40%} --reverse $FZF_DEFAULT_OPTS $FZF_COMPLETION_OPTS" ${=fzf} ${=fzf_opts} --preview 'if [ -d {} ] ; then ; echo {} is directory ; tree -C {} | head -200; elif [ $(file --mime {} 2> /dev/null > /dev/null) ] ; then echo {} is binary ; else highlight -l -s olive -O truecolor --force {} | head -500 ; fi' -q "$leftover" | while read item; do
-        echo -n "${(q)item}$suffix "
-      done)
-      matches=${matches% }
-      if [ -n "$matches" ]; then
-        LBUFFER="$lbuf$matches$tail"
-        zle accept-line
-      fi
-      zle reset-prompt
-      break
-    fi
-    dir=$(dirname "$dir")
-    dir=${dir%/}/
-  done
-}
+# preview for ** completion
+export FZF_COMPLETION_PATH_OPTS="--preview 'if [ -d {} ]; then echo {} is directory; tree -C -- {} | head -200; elif file --mime -- {} 2> /dev/null | grep -q charset=binary; then echo {} is binary; else highlight -l -s olive -O truecolor --force -- {} | head -500; fi'"
+export FZF_COMPLETION_DIR_OPTS="--preview 'tree -C -- {} | head -200'"
 
 # git log command
 fzf-git-log ()
