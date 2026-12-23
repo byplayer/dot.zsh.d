@@ -35,14 +35,14 @@ _cache_command_output() {
 
   # The cache is executed, so never trust one that other users can write to.
   local -a safe
-  safe=($dir(N/U^I^W) $REPLY(N.U^I^W))
+  safe=($dir(N/U^IW) $REPLY(N.U^IW))
   if (( $#safe == 2 )); then
     IFS= read -r line < $REPLY
     [[ $line == "$key" ]] && return 0
   fi
 
   [[ -d $dir ]] || (umask 077; mkdir -p -- $dir) 2>/dev/null
-  safe=($dir(N/U^I^W))
+  safe=($dir(N/U^IW))
   (( $#safe )) || return 1
   out="$("$@")" && [[ -n $out ]] || return 1
   # Write to a temporary file and rename it, as shells may start concurrently.
