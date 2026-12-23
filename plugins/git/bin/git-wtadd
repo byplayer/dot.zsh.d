@@ -87,7 +87,7 @@ fi
 # 追加した worktree へ切り替える。送ったキーは本スクリプト終了後に
 # シェルが実行する。
 if [[ -n "${TMUX:-}" && -n "$ORIG_PANE" ]]; then
-    tmux send-keys -t "$ORIG_PANE" "cd '$WORKTREE_PATH'" Enter
+    tmux send-keys -t "$ORIG_PANE" "cd $(shell_quote "$WORKTREE_PATH")" Enter
 else
-    echo "Note: run the following to switch into the new worktree: cd '$WORKTREE_PATH'"
+    echo "Note: run the following to switch into the new worktree: cd $(shell_quote "$WORKTREE_PATH")"
 fi

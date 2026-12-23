@@ -20,3 +20,8 @@ origin_repo_name() {
     fi
     printf '%s\n' "$name"
 }
+
+# Print $1 quoted as a single shell word.
+shell_quote() {
+    printf "'%s'\n" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
