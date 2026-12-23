@@ -14,6 +14,7 @@ compdef() { _pending_compdefs+=("${(j: :)${(q)@}}") }
 # of the command; the cache is rebuilt when they change (e.g. on upgrade).
 # Use this only for commands whose output does not depend on the environment.
 _source_cached() {
+  local REPLY
   if _cache_command_output "$@"; then
     source $REPLY
   else
@@ -32,18 +33,21 @@ _cache_command_output() {
   local key="# ${(j: :)${(q)@}} $bin $mtime[1]" line= out tmp
   REPLY=$dir/$1.zsh
 
-  # The cache is executed, so never trust one owned by another user.
-  if [[ -O $dir && -O $REPLY ]]; then
+  # The cache is executed, so never trust one that other users can write to.
+  local -a safe
+  safe=($dir(N/U^I^W) $REPLY(N.U^I^W))
+  if (( $#safe == 2 )); then
     IFS= read -r line < $REPLY
     [[ $line == "$key" ]] && return 0
   fi
 
   [[ -d $dir ]] || (umask 077; mkdir -p -- $dir) 2>/dev/null
-  [[ -O $dir ]] || return 1
+  safe=($dir(N/U^I^W))
+  (( $#safe )) || return 1
   out="$("$@")" && [[ -n $out ]] || return 1
   # Write to a temporary file and rename it, as shells may start concurrently.
   tmp=$REPLY.$$
-  { print -r -- "$key"$'\n'"$out" > $tmp && command mv -f -- $tmp $REPLY } 2>/dev/null
+  (umask 077; print -r -- "$key"$'\n'"$out" > $tmp && command mv -f -- $tmp $REPLY) 2>/dev/null
 }
 
 # TIP: Add files you don't want in git to .gitignore
