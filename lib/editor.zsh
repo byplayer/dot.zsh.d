@@ -18,7 +18,7 @@ function ecn {
     fi
 
     # do not let a file name be taken as an option (e.g. --eval)
-    [[ $args[-1] == -* ]] && args[-1]=./$args[-1]
+    args=("${(@)args/#-/./-}")
     emacsclient -n "${args[@]}"
 }
 
