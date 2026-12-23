@@ -1,5 +1,5 @@
 export PATH=${HOMEBREW_PREFIX}/opt/fzf/bin:$PATH
-export MANPATH=${HOMEBREW_PREFIX}/opt/fzf/share/man:`manpath -q`
+export MANPATH=${HOMEBREW_PREFIX}/opt/fzf/share/man:$MANPATH
 
 export FZF_TMUX_HEIGHT=60
 
