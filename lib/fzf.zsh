@@ -40,18 +40,8 @@ zle -N fzf-cdr
 bindkey "^gc" fzf-cdr
 
 # preview for ** completion
-export FZF_COMPLETION_PATH_OPTS="--preview 'if [ -d {} ]; then echo {} is directory; tree -C {} | head -200; elif file --mime {} 2> /dev/null | grep -q charset=binary; then echo {} is binary; else highlight -l -s olive -O truecolor --force {} | head -500; fi'"
-export FZF_COMPLETION_DIR_OPTS="--preview 'tree -C {} | head -200'"
-
-# wrap the function of fzf to run the command line right after the selection
-if (( $+functions[__fzf_generic_path_completion] )); then
-  functions -c __fzf_generic_path_completion __fzf_generic_path_completion_orig
-  __fzf_generic_path_completion() {
-    local before=$LBUFFER
-    __fzf_generic_path_completion_orig "$@"
-    [[ $LBUFFER != "$before" ]] && zle accept-line
-  }
-fi
+export FZF_COMPLETION_PATH_OPTS="--preview 'if [ -d {} ]; then echo {} is directory; tree -C -- {} | head -200; elif file --mime -- {} 2> /dev/null | grep -q charset=binary; then echo {} is binary; else highlight -l -s olive -O truecolor --force -- {} | head -500; fi'"
+export FZF_COMPLETION_DIR_OPTS="--preview 'tree -C -- {} | head -200'"
 
 # git log command
 fzf-git-log ()
