@@ -115,7 +115,7 @@ function fzf-ag () {
   line=${${result#*:}%%:*}
   [[ $file == -* ]] && file=./$file
   if [ -n "$file" ]; then
-    echo code -g "${file}:${line}"
+    print -r -- code -g "${file}:${line}"
     code -g "${file}:${line}"
   fi
 }
