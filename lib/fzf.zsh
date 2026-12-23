@@ -7,7 +7,7 @@ export FZF_TMUX_HEIGHT=60
 #
 #   kill <TAB>
 #   cd ../**<TAB>
-#   emacs **<TAB>
+#   code **<TAB>
 if [ -f ${HOMEBREW_PREFIX}/opt/fzf/shell/completion.zsh ]; then
   source ${HOMEBREW_PREFIX}/opt/fzf/shell/completion.zsh
 fi
