@@ -34,11 +34,21 @@ fi
 # then replay the compdef calls collected by the stub above.
 unfunction compdef
 autoload -U compinit
-if [[ -n ~/.zcompdump(#qN.mh+24) ]]; then
-  compinit -i
-else
+# Reuse the dump (-C) only if it was checked within 24 hours and no fpath
+# directory has changed since then (e.g. a completion was installed).
+_zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
+_zcompdump_fresh=($_zcompdump(N.mh-24))
+for _dir in $fpath; do
+  [[ $_dir -nt $_zcompdump ]] && _zcompdump_fresh=()
+done
+if (( $#_zcompdump_fresh )); then
   compinit -C -i
+else
+  compinit -i
+  # compinit does not rewrite an up-to-date dump, so record the check time
+  [[ -f $_zcompdump ]] && touch $_zcompdump
 fi
+unset _zcompdump _zcompdump_fresh _dir
 for _cd in $_pending_compdefs; do eval "compdef $_cd"; done
 unset _pending_compdefs _cd
 
