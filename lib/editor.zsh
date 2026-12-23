@@ -5,15 +5,18 @@
 alias ec="emacsclient"
 
 function ecn {
-    local args
+    # usage: ecn FILE [LINE[:COLUMN]] or ecn FILE:LINE[:COLUMN]
+    local -a args match mbegin mend
 
     if [[ $# -eq 2 ]]; then
-        args="+$2 $1"
+        args=("+$2" "$1")
+    elif [[ $1 =~ '^([^:]+):([0-9]+(:[0-9]+)?)' ]]; then
+        args=("+$match[2]" "$match[1]")
     else
-        args=`echo $1 | sed -E "s/([^:]+):([0-9:]+)/+\2 \1/g"`
+        args=("$@")
     fi
 
-    eval "emacsclient -n $args"
+    emacsclient -n "${args[@]}"
 }
 
 case ${OSTYPE} in
